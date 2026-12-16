@@ -286,7 +286,6 @@ describe('result', () => {
   describe('combine', () => {
     it('combines successful Results', () => {
       const combined = combine(
-        // @ts-expect-error - Complex type inference
         [ok<number, string>(1), ok<number, string>(2), ok<number, string>(3)],
       )
 
@@ -298,7 +297,6 @@ describe('result', () => {
 
     it('short-circuits on first error', () => {
       const combined = combine(
-        // @ts-expect-error - Complex type inference
         [ok<number, string>(1), err<number, string>('error'), ok<number, string>(3)],
       )
 
@@ -312,7 +310,6 @@ describe('result', () => {
   describe('combineWithAllErrors', () => {
     it('combines successful Results', () => {
       const combined = combineWithAllErrors(
-        // @ts-expect-error - Complex type inference
         [ok<number, string>(1), ok<number, string>(2), ok<number, string>(3)],
       )
 
@@ -324,7 +321,6 @@ describe('result', () => {
 
     it('collects all errors', () => {
       const combined = combineWithAllErrors(
-        // @ts-expect-error - Complex type inference
         [ok<number, string>(1), err<number, string>('error1'), err<number, string>('error2')],
       )
 

@@ -163,7 +163,6 @@ function getCountry(): Result<string, string> {
 }
 
 // Combine all results - stops at first error
-// @ts-expect-error - Complex type inference with combine function
 const profileResult = combine([getUser(), getAge(), getCountry()])
 
 if (profileResult.isOk) {
@@ -208,7 +207,6 @@ function validateAge(age: string): Result<number, string> {
 function validateForm(data: FormData): Result<readonly unknown[], unknown[]> {
   // Collect all errors instead of stopping at first one
   return combineWithAllErrors(
-    // @ts-expect-error - Complex type inference with combineWithAllErrors
     [validateEmail(data.email), validatePassword(data.password), validateAge(data.age)],
   )
 }

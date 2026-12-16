@@ -8,23 +8,23 @@ class OkImpl<T, E> implements Ok<T, E> {
 
   constructor(readonly value: T) {}
 
-  map<U>(fn: (value: T) => U): Result<U, E> {
+  map<U>(fn: (value: T) => U): Ok<U, E> {
     return ok(fn(this.value))
   }
 
-  mapErr<F>(_fn: (error: E) => F): Result<T, F> {
+  mapErr<F>(_fn: (error: E) => F): Ok<T, F> {
     return ok(this.value)
   }
 
-  andThen<U>(fn: (value: T) => Result<U, E>): Result<U, E> {
+  andThen<U, F = E>(fn: (value: T) => Result<U, F>): Result<U, E | F> {
     return fn(this.value)
   }
 
-  orElse<F>(_fn: (error: E) => Result<T, F>): Result<T, F> {
-    return ok(this.value)
+  orElse<U = T, F = never>(_fn: (error: E) => Result<U, F>): Ok<T | U, F> {
+    return ok<T | U, F>(this.value)
   }
 
-  match<U>(patterns: { ok: (value: T) => U, err: (error: E) => U }): U {
+  match<U, V = U>(patterns: { ok: (value: T) => U, err: (error: E) => V }): U | V {
     return patterns.ok(this.value)
   }
 
@@ -32,11 +32,11 @@ class OkImpl<T, E> implements Ok<T, E> {
     return this.value
   }
 
-  unwrapOr(_defaultValue: T): T {
+  unwrapOr<U = T>(_defaultValue: U): T | U {
     return this.value
   }
 
-  unwrapOrElse(_fn: (error: E) => T): T {
+  unwrapOrElse<U = T>(_fn: (error: E) => U): T | U {
     return this.value
   }
 
@@ -56,19 +56,19 @@ class ErrImpl<T, E> implements Err<T, E> {
     this.error = error
   }
 
-  map<U>(_fn: (value: T) => U): Result<U, E> {
+  map<U>(_fn: (value: T) => U): Err<U, E> {
     return err(this.error)
   }
 
-  mapErr<F>(fn: (error: E) => F): Result<T, F> {
+  mapErr<F>(fn: (error: E) => F): Err<T, F> {
     return err(fn(this.error))
   }
 
-  andThen<U>(_fn: (value: T) => Result<U, E>): Result<U, E> {
+  andThen<U, F = E>(_fn: (value: T) => Result<U, F>): Err<U, E | F> {
     return err(this.error)
   }
 
-  orElse<F>(fn: (error: E) => Result<T, F>): Result<T, F> {
+  orElse<U = T, F = never>(fn: (error: E) => Result<U, F>): Result<T | U, F> {
     try {
       return fn(this.error)
     }
@@ -77,7 +77,7 @@ class ErrImpl<T, E> implements Err<T, E> {
     }
   }
 
-  match<U>(patterns: { ok: (value: T) => U, err: (error: E) => U }): U {
+  match<U, V = U>(patterns: { ok: (value: T) => U, err: (error: E) => V }): U | V {
     return patterns.err(this.error)
   }
 
@@ -85,11 +85,11 @@ class ErrImpl<T, E> implements Err<T, E> {
     throw new Error(`Called unwrap on an Err value: ${String(this.error)}`)
   }
 
-  unwrapOr(defaultValue: T): T {
+  unwrapOr<U = T>(defaultValue: U): T | U {
     return defaultValue
   }
 
-  unwrapOrElse(fn: (error: E) => T): T {
+  unwrapOrElse<U = T>(fn: (error: E) => U): T | U {
     return fn(this.error)
   }
 
@@ -101,14 +101,14 @@ class ErrImpl<T, E> implements Err<T, E> {
 /**
  * Creates a successful Result
  */
-export function ok<T, E = never>(value: T): Result<T, E> {
+export function ok<T, E = never>(value: T): Ok<T, E> {
   return new OkImpl<T, E>(value)
 }
 
 /**
  * Creates a failed Result
  */
-export function err<T = never, E = unknown>(error: E): Result<T, E> {
+export function err<T = never, E = unknown>(error: E): Err<T, E> {
   return new ErrImpl<T, E>(error)
 }
 
@@ -147,7 +147,7 @@ export async function tryCatchAsync<T, E = unknown>(
  * Combines multiple Results into a single Result containing an array of values
  * Short-circuits on the first error
  */
-export function combine<T extends readonly Result<unknown, unknown>[]>(
+export function combine<const T extends readonly Result<any, any>[]>(
   results: T,
 ): Result<ExtractOkTypes<T>, ExtractErrTypes<T>> {
   const values: unknown[] = []
@@ -165,7 +165,7 @@ export function combine<T extends readonly Result<unknown, unknown>[]>(
 /**
  * Combines multiple Results, collecting all errors if any fail
  */
-export function combineWithAllErrors<T extends readonly Result<unknown, unknown>[]>(
+export function combineWithAllErrors<const T extends readonly Result<any, any>[]>(
   results: T,
 ): Result<ExtractOkTypes<T>, ExtractErrTypes<T>[]> {
   const values: unknown[] = []
@@ -210,7 +210,7 @@ export async function fromPromise<T, E = unknown>(
 /**
  * Type guard to check if a value is a Result
  */
-export function isResult<T, E>(value: unknown): value is Result<T, E> {
+export function isResult(value: unknown): value is Result<unknown, unknown> {
   return (
     typeof value === 'object'
     && value !== null
@@ -245,7 +245,6 @@ export async function parallel<T, E>(
   operations: (() => Promise<Result<T, E>>)[],
 ): Promise<Result<T[], E>> {
   const results = await Promise.all(operations.map(op => op()))
-  // @ts-expect-error - Complex type inference with combine
   return combine(results)
 }
 
@@ -292,7 +291,7 @@ export async function traverseAsync<T, U, E>(
 /**
  * Flattens a nested Result<Result<T, E>, E> into Result<T, E>
  */
-export function flatten<T, E>(result: Result<Result<T, E>, E>): Result<T, E> {
+export function flatten<T, E1, E2 = E1>(result: Result<Result<T, E1>, E2>): Result<T, E1 | E2> {
   if (result.isErr) {
     return err(result.error)
   }
@@ -329,11 +328,21 @@ export function swap<T, E>(result: Result<T, E>): Result<E, T> {
 /**
  * Filters a Result based on a predicate
  */
-export function filter<T, E>(
+export function filter<T, S extends T, E, F = E>(
+  result: Result<T, E>,
+  predicate: (value: T) => value is S,
+  error: F,
+): Result<S, E | F>
+export function filter<T, E, F = E>(
   result: Result<T, E>,
   predicate: (value: T) => boolean,
-  error: E,
-): Result<T, E> {
+  error: F,
+): Result<T, E | F>
+export function filter<T, E, F = E>(
+  result: Result<T, E>,
+  predicate: (value: T) => boolean,
+  error: F,
+): Result<T, E | F> {
   if (result.isErr) {
     return result
   }

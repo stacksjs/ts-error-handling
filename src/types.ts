@@ -11,14 +11,14 @@ export interface Ok<T, E> {
   readonly value: T
   readonly _tag: 'Ok'
 
-  map: <U>(fn: (value: T) => U) => Result<U, E>
-  mapErr: <F>(_fn: (error: E) => F) => Result<T, F>
-  andThen: <U>(fn: (value: T) => Result<U, E>) => Result<U, E>
-  orElse: <F>(_fn: (error: E) => Result<T, F>) => Result<T, F>
-  match: <U>(patterns: { ok: (value: T) => U, err: (error: E) => U }) => U
+  map: <U>(fn: (value: T) => U) => Ok<U, E>
+  mapErr: <F>(_fn: (error: E) => F) => Ok<T, F>
+  andThen: <U, F = E>(fn: (value: T) => Result<U, F>) => Result<U, E | F>
+  orElse: <U = T, F = never>(_fn: (error: E) => Result<U, F>) => Ok<T | U, F>
+  match: <U, V = U>(patterns: { ok: (value: T) => U, err: (error: E) => V }) => U | V
   unwrap: () => T
-  unwrapOr: (_defaultValue: T) => T
-  unwrapOrElse: (_fn: (error: E) => T) => T
+  unwrapOr: <U = T>(_defaultValue: U) => T | U
+  unwrapOrElse: <U = T>(_fn: (error: E) => U) => T | U
   expect: (_msg: string) => T
 }
 
@@ -28,14 +28,14 @@ export interface Err<T, E> {
   readonly error: E
   readonly _tag: 'Err'
 
-  map: <U>(_fn: (value: T) => U) => Result<U, E>
-  mapErr: <F>(fn: (error: E) => F) => Result<T, F>
-  andThen: <U>(_fn: (value: T) => Result<U, E>) => Result<U, E>
-  orElse: <F>(fn: (error: E) => Result<T, F>) => Result<T, F>
-  match: <U>(patterns: { ok: (value: T) => U, err: (error: E) => U }) => U
+  map: <U>(_fn: (value: T) => U) => Err<U, E>
+  mapErr: <F>(fn: (error: E) => F) => Err<T, F>
+  andThen: <U, F = E>(_fn: (value: T) => Result<U, F>) => Err<U, E | F>
+  orElse: <U = T, F = never>(fn: (error: E) => Result<U, F>) => Result<T | U, F>
+  match: <U, V = U>(patterns: { ok: (value: T) => U, err: (error: E) => V }) => U | V
   unwrap: () => never
-  unwrapOr: (defaultValue: T) => T
-  unwrapOrElse: (fn: (error: E) => T) => T
+  unwrapOr: <U = T>(defaultValue: U) => T | U
+  unwrapOrElse: <U = T>(fn: (error: E) => U) => T | U
   expect: (msg: string) => never
 }
 
@@ -43,14 +43,14 @@ export interface Err<T, E> {
 export type ResultAsync<T, E> = Promise<Result<T, E>>
 
 // Utility types
-export type InferOkType<T> = T extends Result<infer U, unknown> ? U : never
-export type InferErrType<T> = T extends Result<unknown, infer E> ? E : never
+export type InferOkType<T> = T extends Result<infer U, any> ? U : never
+export type InferErrType<T> = T extends Result<any, infer E> ? E : never
 
 // Combine utility types
-export type ExtractOkTypes<T extends readonly Result<unknown, unknown>[]> = {
-  [K in keyof T]: T[K] extends Result<infer U, unknown> ? U : never
+export type ExtractOkTypes<T extends readonly Result<any, any>[]> = {
+  [K in keyof T]: T[K] extends Result<infer U, any> ? U : never
 }
 
-export type ExtractErrTypes<T extends readonly Result<unknown, unknown>[]> = {
-  [K in keyof T]: T[K] extends Result<unknown, infer E> ? E : never
+export type ExtractErrTypes<T extends readonly Result<any, any>[]> = {
+  [K in keyof T]: T[K] extends Result<any, infer E> ? E : never
 }[number]
